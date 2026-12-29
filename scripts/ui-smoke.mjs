@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createApp } from '../server/app.js';
+import { MemoryStore } from '../server/store.js';
+const app=createApp(new MemoryStore());
+const server=app.listen(0,'127.0.0.1');await new Promise(resolve=>server.once('listening',resolve));
+const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+try{
+ const url='http://127.0.0.1:'+server.address().port;
+ const context=await browser.newContext({viewport:{width:1280,height:900}});
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);
+ await page.getByRole('button',{name:/No supply Lakeview/}).waitFor();
+ await page.getByLabel('Estimated households').fill('250');
+ await page.getByRole('button',{name:'Record sample report'}).click();
+ await page.getByRole('status').filter({hasText:'Related open incident updated'}).waitFor();
+ assert.match(await page.locator('.chosen').innerText(), /250 est. homes/);
+ await page.getByRole('button',{name:'Move to Assigned'}).click();
+ await page.getByRole('status').filter({hasText:'moved to Assigned'}).waitFor();
+ await page.getByRole('button',{name:'Move to In progress'}).click();
+ await page.getByRole('status').filter({hasText:'moved to In progress'}).waitFor();
+ await page.getByRole('button',{name:'Move to Resolved'}).click();
+ await page.getByRole('status').filter({hasText:'moved to Resolved'}).waitFor();
+ assert.match(await page.locator('.timeline').innerText(),/Repair marked resolved/);
+ await page.getByLabel('Status',{exact:true}).selectOption('Resolved');
+ assert.equal(await page.locator('.incident').count(),2);
+ await page.getByRole('button',{name:'Reset sample'}).click();
+ await page.getByRole('status').filter({hasText:'Workshop reset'}).waitFor();
+ assert.equal(await page.locator('.incident').count(),1);
+ await page.getByLabel('Status',{exact:true}).selectOption('All');
+ assert.equal(await page.locator('.incident').count(),4);
+ await page.screenshot({path:'test-results/aquaroute-desktop.png',fullPage:true});
+ await page.setViewportSize({width:375,height:812});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'No horizontal overflow');
+ await page.screenshot({path:'test-results/aquaroute-mobile.png',fullPage:true});
+ assert.deepEqual(errors,[]);
+ console.log('PASS: rendered React desktop and mobile, report merge, assignment, progress, resolution, filter/reset and no page errors.');
+}finally{await browser.close();await new Promise(r=>server.close(r));}
