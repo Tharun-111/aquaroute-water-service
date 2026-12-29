@@ -6,6 +6,8 @@ A service desk can receive multiple reports of the same supply failure and strug
 
 The demo uses fictional locations, crews and household estimates exclusively. It is not connected to a utility, dispatch system, emergency service or real residents. Alignment with [UN SDG 6](https://sdgs.un.org/goals/goal6) is conceptual; no water saved or real service outcomes have been measured.
 
+**Live fictional workshop:** [tharun-aquaroute.onrender.com](https://tharun-aquaroute.onrender.com/) (free hosting, memory mode).
+
 ## Features
 
 - Submit bounded, structured sample reports (site, category and household estimate).
@@ -70,7 +72,7 @@ Except health, config and workshop creation, set header `X-Workshop-Token` from 
 
 ## Testing and limitations
 
-Node's test runner exercises the domain rules, duplicate and replay handling, transition guards, priority scores, HTTP endpoints using an ephemeral local server, session isolation/reset, built asset serving, and Mongo optimistic-concurrency adapter contract using a fake collection. A separate test is enabled by `TEST_MONGODB_URI` to exercise the actual database; it creates and drops a dedicated disposable test database. Verified locally: **15 passing tests, zero failures, one skipped live-Mongo test**; production React build passed. The automated browser smoke script is included, but the local browser binary was missing and the browser download returned HTTP 403, so the script was not verified in this environment. A fake collection test is **not** real database integration evidence.
+Node's test runner exercises the domain rules, duplicate and replay handling, transition guards, priority scores, HTTP endpoints using an ephemeral local server, session isolation/reset, built asset serving, and Mongo optimistic-concurrency adapter contract using a fake collection. A separate test is enabled by `TEST_MONGODB_URI` to exercise the actual database; it creates and drops a dedicated disposable test database. Verified locally: **15 passing tests, zero failures, one skipped live-Mongo test**; production React build passed. The automated browser smoke script is included, but the local browser binary was missing and the browser download returned HTTP 403, so that script and mobile viewport behavior were not verified here. The deployed desktop UI was verified interactively: merged an active report (124 to 250 estimated households and one to two reports), assigned a crew, moved through in-progress and resolved states, verified the audit timeline and resolved filter, and reset the session back to four fictional incidents. The public `/health` endpoint returned HTTP 200. A fake collection test is **not** real database integration evidence.
 
 This demonstration intentionally avoids real citizen reports, exact location details, personal data, logins, live crews, notifications, payments and automated real-world action. A production pilot would require a reviewed scoring policy, calibrated prioritization, independent access roles, persistent audit, shared rate limiting, monitored database backups, accessibility review, and explicit approval from utility stakeholders. Public memory mode resets on server restart/free-host cold start. Hosts may need several seconds to wake.
 
