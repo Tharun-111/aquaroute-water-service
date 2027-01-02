@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {initial,report,changeStatus,summarize,score,DomainError} from '../server/domain.js';
+import {initial,report,changeStatus as changeStatusRaw,revisionOf,summarize,score,DomainError} from '../server/domain.js';
+const changeStatus=(s,id,payload,now)=>changeStatusRaw(s,id,{expectedRevision:revisionOf(s.incidents.find(i=>i.id===id)),...payload},now);
 const now='2026-12-29T12:00:00.000Z';
 const request=(overrides={})=>({site:'W01',type:'No supply',households:100,requestId:randomUUID(),...overrides});
 test('seed and dashboard metrics are consistent',()=>{const d=summarize(initial(now),Date.parse(now));assert.deepEqual([d.metrics.active,d.metrics.resolved,d.metrics.householdEstimate],[3,1,207]);assert.equal(d.metrics.byZone.reduce((n,z)=>n+z.active,0),3);assert.equal(d.incidents.at(-1).priority,0);});
@@ -13,3 +14,6 @@ test('invalid transitions and stale updates fail',()=>{const s=initial(now);asse
 test('validation bounds and fake site',()=>{let s=initial(now);for(const body of [request({site:'real address'}),request({households:0}),request({households:1.5}),request({households:501}),request({type:'free text'}),request({requestId:'wrong'})])assert.throws(()=>report(s,body,now),DomainError);});
 test('priority monotonicity and capped score',()=>{const i=initial(now).incidents[0];assert.ok(score({...i,households:400},Date.parse(now))>=score(i,Date.parse(now)));assert.equal(score({...i,households:500,reportCount:100,createdAt:'2025-01-01'},Date.parse(now)),95);assert.equal(score({...i,status:'Resolved'},Date.parse(now)),0);});
 test('reopening cannot create two active incidents with same site and category',()=>{const s=initial(now);report(s,request({site:'W06',type:'Low pressure'}),now);assert.throws(()=>changeStatus(s,'DEMO-104',{status:'Reopened',expectedStatus:'Resolved'},now),{status:409});});
+
+test('revisions prevent stale decisions after same-status merges and reset',()=>{const s=initial(now),old=s.incidents[0].revision;report(s,request(),now);assert.throws(()=>changeStatusRaw(s,'DEMO-101',{status:'Assigned',expectedStatus:'Reported',expectedRevision:old,crew:'Crew A'},now),{status:409});assert.throws(()=>changeStatusRaw(initial(now),'DEMO-101',{status:'Assigned',expectedStatus:'Reported',expectedRevision:s.incidents[0].revision,crew:'Crew A'},now),{status:409});});
+test('old snapshots get stable revision and history is bounded',()=>{const s=initial(now);delete s.incidents[0].revision;const rev=revisionOf(s.incidents[0]);assert.equal(summarize(s).incidents.find(i=>i.id==='DEMO-101').revision,rev);s.incidents[0].history=Array.from({length:256},()=>({state:'Reported',at:now,label:'test'}));assert.throws(()=>changeStatus(s,'DEMO-101',{status:'Assigned',expectedStatus:'Reported',crew:'Crew A'},now),{status:400});assert.throws(()=>report(s,request(),now),{status:400});assert.equal(s.incidents[0].reportCount,1);});

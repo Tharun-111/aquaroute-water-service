@@ -101,3 +101,7 @@ src/main.jsx             React workshop interface
 src/style.css            responsive dashboard styling
 test/                    unit, API, adapter and optional live Mongo tests
 ```
+
+### Concurrent repair decisions
+
+Status changes now require both the displayed status and the incident revision returned by the dashboard. A report merge, transition or workshop reset changes the revision, preventing stale decisions even when the visible status is unchanged. A conflict returns HTTP 409; the React client refreshes before the operator can retry. Existing session documents without a revision derive a stable snapshot token until the next mutation. The fictional workshop caps each incident history at 256 entries and refuses further mutations until a reset instead of silently discarding audit events. These controls protect the teaching workflow, not real utility operations.
